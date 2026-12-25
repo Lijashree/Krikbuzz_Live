@@ -1,0 +1,79 @@
+# Render Blueprint for Krikbuzz Live Backend + Simulator Worker + PostgreSQL + Redis
+services:
+  - type: web
+    name: krikbuzz-live-api
+    env: python
+    rootDir: backend
+    buildCommand: pip install -r requirements.txt
+    startCommand: alembic upgrade head && uvicorn app.main:app --host 0.0.0.0 --port $PORT
+    healthCheckPath: /api/health
+    envVars:
+      - key: ENVIRONMENT
+        value: production
+      - key: DATABASE_URL
+        fromDatabase:
+          name: krikbuzz-live-db
+          property: connectionString
+      - key: REDIS_URL
+        fromService:
+          type: redis
+          name: krikbuzz-live-redis
+          property: connectionString
+      - key: JWT_SECRET_KEY
+        generateValue: true
+      - key: GEMINI_API_KEY
+        sync: false
+      - key: GEMINI_MODEL
+        value: gemini-2.5-flash
+      - key: FRONTEND_URL
+        sync: false
+      - key: ADMIN_EMAIL
+        sync: false
+      - key: ADMIN_PASSWORD
+        sync: false
+      - key: DEMO_MATCH_ID
+        value: demo
+      - key: SIMULATOR_ENABLED_IN_API
+        value: "false"
+
+  - type: worker
+    name: krikbuzz-live-simulator
+    env: python
+    rootDir: backend
+    buildCommand: pip install -r requirements.txt
+    startCommand: python -m app.simulator.worker
+    envVars:
+      - key: ENVIRONMENT
+        value: production
+      - key: DATABASE_URL
+        fromDatabase:
+          name: krikbuzz-live-db
+          property: connectionString
+      - key: REDIS_URL
+        fromService:
+          type: redis
+          name: krikbuzz-live-redis
+          property: connectionString
+      - key: GEMINI_API_KEY
+        sync: false
+      - key: GEMINI_MODEL
+        value: gemini-2.5-flash
+      - key: DEMO_MATCH_ID
+        value: demo
+      - key: SIMULATOR_INTERVAL_SECONDS
+        value: "3.0"
+      - key: SIMULATOR_OVERS_PER_INNINGS
+        value: "20"
+      - key: SIMULATOR_ENABLED_IN_API
+        value: "false"
+
+  - type: redis
+    name: krikbuzz-live-redis
+    ipAllowList: []
+    plan: free
+
+databases:
+  - name: krikbuzz-live-db
+    databaseName: krikbuzz
+    user: krikbuzz
+    plan: free
