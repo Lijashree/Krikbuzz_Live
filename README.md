@@ -58,7 +58,6 @@ A production-quality, real-time cricket match centre featuring live WebSocket ba
 ├── docs/
 │   └── ARCHITECTURE.md           # Architecture diagram & scaling (50 -> 100k users)
 ├── docker-compose.yml
-├── render.yaml
 └── .gitignore
 ```
 
@@ -196,11 +195,13 @@ Measures fan-out spread latency (`avg`, `p95`, `max`), connection failures, dupl
 
 ## Deployment
 
-### Backend (Render)
-1. Push repository to GitHub.
-2. In Render, create a new **Blueprint** pointing to `render.yaml` (provisions Web Service, Background Worker, PostgreSQL, and Redis).
-3. Configure `GEMINI_API_KEY`, `FRONTEND_URL` (your Vercel URL), `ADMIN_EMAIL`, and `ADMIN_PASSWORD` in the Render dashboard.
-4. Migrations run automatically via `alembic upgrade head && uvicorn app.main:app --host 0.0.0.0 --port $PORT`.
+### Backend (Render — Manual Services)
+Create the following services manually in the Render Dashboard connected to this GitHub repo (all in the same region, e.g., `Oregon`):
+1. **Render PostgreSQL** (`krikbuzz-live-db`, Free plan).
+2. **Render Key Value / Redis** (`krikbuzz-live-redis`, Free plan).
+3. **Web Service** (`krikbuzz-live-api`, Python 3, Root Directory: `backend`, Build: `pip install --upgrade pip && pip install -r requirements.txt`, Start: `alembic upgrade head && uvicorn app.main:app --host 0.0.0.0 --port $PORT`, Health Check: `/api/health`).
+4. **Background Worker** (`krikbuzz-live-simulator`, Python 3, Root Directory: `backend`, Build: `pip install --upgrade pip && pip install -r requirements.txt`, Start: `python -m app.simulator.worker`). *(Note: Render requires at least the Starter paid plan for background workers.)*
+5. Configure environment variables (`ENVIRONMENT=production`, `PYTHON_VERSION=3.11.11`, `DATABASE_URL`, `REDIS_URL`, `JWT_SECRET_KEY`, `GEMINI_API_KEY`, `GEMINI_MODEL=gemini-2.5-flash`, `FRONTEND_URL`, `ADMIN_EMAIL`, `ADMIN_PASSWORD`, `DEMO_MATCH_ID=demo`, `SIMULATOR_ENABLED_IN_API=false`).
 
 ### Frontend (Vercel)
 1. Import the GitHub repository in Vercel with **Root Directory** set to `frontend`.
