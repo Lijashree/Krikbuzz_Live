@@ -1,13 +1,27 @@
-# Render Blueprint for Krikbuzz Live Backend + Simulator Worker + PostgreSQL + Redis
+# Render Blueprint for Krikbuzz Live
+# Resources (all placed in the same region for private DB/Redis networking):
+#   1. krikbuzz-live-api       (web service)       - plan: free     ($0/mo; sleeps after 15m idle)
+#   2. krikbuzz-live-simulator (background worker) - plan: starter  (PAID: ~$7/mo; Render does NOT offer a free plan for workers)
+#   3. krikbuzz-live-redis     (Key Value / Redis) - plan: free     ($0/mo; 25 MB RAM, ephemeral on restart)
+#   4. krikbuzz-live-db        (PostgreSQL)        - plan: free     ($0/mo; 1 GB SSD, expires 30 days after creation)
+#
+# IMPORTANT: Do NOT click "Apply" in Render until you review the paid compute plan
+# required for the separate background worker (`krikbuzz-live-simulator`).
+
 services:
+  # 1. FastAPI Backend Web Service (REST API + WebSockets)
   - type: web
     name: krikbuzz-live-api
-    env: python
+    runtime: python
+    region: oregon
+    plan: free
     rootDir: backend
-    buildCommand: pip install -r requirements.txt
+    buildCommand: pip install --upgrade pip && pip install -r requirements.txt
     startCommand: alembic upgrade head && uvicorn app.main:app --host 0.0.0.0 --port $PORT
     healthCheckPath: /api/health
     envVars:
+      - key: PYTHON_VERSION
+        value: "3.11.11"
       - key: ENVIRONMENT
         value: production
       - key: DATABASE_URL
@@ -16,7 +30,7 @@ services:
           property: connectionString
       - key: REDIS_URL
         fromService:
-          type: redis
+          type: keyvalue
           name: krikbuzz-live-redis
           property: connectionString
       - key: JWT_SECRET_KEY
@@ -27,6 +41,8 @@ services:
         value: gemini-2.5-flash
       - key: FRONTEND_URL
         sync: false
+      - key: ADMIN_NAME
+        value: Match Admin
       - key: ADMIN_EMAIL
         sync: false
       - key: ADMIN_PASSWORD
@@ -36,13 +52,20 @@ services:
       - key: SIMULATOR_ENABLED_IN_API
         value: "false"
 
+  # 2. Dedicated Cricket Match Simulator Background Worker (single leader via DB advisory lock)
+  # NOTE: Render requires a paid compute plan for `type: worker` (minimum: `starter`, ~$7/mo).
+  # Omitting `plan` on Render would silently default to `starter` anyway, so it is stated explicitly here.
   - type: worker
     name: krikbuzz-live-simulator
-    env: python
+    runtime: python
+    region: oregon
+    plan: starter
     rootDir: backend
-    buildCommand: pip install -r requirements.txt
+    buildCommand: pip install --upgrade pip && pip install -r requirements.txt
     startCommand: python -m app.simulator.worker
     envVars:
+      - key: PYTHON_VERSION
+        value: "3.11.11"
       - key: ENVIRONMENT
         value: production
       - key: DATABASE_URL
@@ -51,7 +74,7 @@ services:
           property: connectionString
       - key: REDIS_URL
         fromService:
-          type: redis
+          type: keyvalue
           name: krikbuzz-live-redis
           property: connectionString
       - key: GEMINI_API_KEY
@@ -67,13 +90,19 @@ services:
       - key: SIMULATOR_ENABLED_IN_API
         value: "false"
 
-  - type: redis
+  # 3. Managed Redis-compatible Key Value Store (Pub/Sub + sliding-window rate limits)
+  # Uses `type: keyvalue` (modern Render Blueprint type; `redis` is deprecated).
+  - type: keyvalue
     name: krikbuzz-live-redis
-    ipAllowList: []
+    region: oregon
     plan: free
+    maxmemoryPolicy: allkeys-lru
+    ipAllowList: [] # Internal private network access only
 
+# 4. Managed PostgreSQL Database (authoritative match/user/ball/prediction/chat storage)
 databases:
   - name: krikbuzz-live-db
+    region: oregon
     databaseName: krikbuzz
     user: krikbuzz
     plan: free

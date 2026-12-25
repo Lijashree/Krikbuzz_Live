@@ -18,7 +18,7 @@ import sys
 from datetime import datetime, timedelta, timezone
 from typing import Optional
 
-from sqlalchemy import text
+from sqlalchemy import inspect, text
 
 from app.ai.commentary_service import generate_ball_commentary
 from app.ai.summary_service import create_and_save_innings_summary
@@ -206,21 +206,30 @@ async def _async_innings_summary_task(
     )
 
 
+async def _wait_for_migrations(stop_event: asyncio.Event) -> bool:
+    """In PostgreSQL production, wait for Alembic migrations instead of calling create_all()."""
+    engine = get_engine()
+    while not stop_event.is_set():
+        try:
+            tables = await asyncio.to_thread(lambda: set(inspect(engine).get_table_names()))
+            if {"matches", "simulator_states", "balls"}.issubset(tables):
+                return True
+            logger.info("Waiting for Alembic migrations to create schema tables...")
+        except Exception as exc:
+            logger.warning("Database readiness check failed (%s); retrying in 3s", exc)
+        try:
+            await asyncio.wait_for(stop_event.wait(), timeout=3.0)
+        except asyncio.TimeoutError:
+            pass
+    return False
+
+
 async def run_worker(install_signal_handlers: bool = True) -> None:
     settings = get_settings()
     match_id = settings.demo_match_id
     interval = max(1.0, float(settings.simulator_interval_seconds))
     worker_id = f"{socket.gethostname()}-{os.getpid()}"
 
-    ensure_tables()
-    session_factory = get_session_factory()
-    db = session_factory()
-    try:
-        ensure_demo_match(db)
-    finally:
-        db.close()
-
-    lock = SimulatorLeaderLock(match_id, worker_id)
     stop_event = asyncio.Event()
 
     def _handle_stop(*_args) -> None:
@@ -239,6 +248,22 @@ async def run_worker(install_signal_handlers: bool = True) -> None:
                 "For instant in-process WebSocket delivery locally, run only the FastAPI backend "
                 "(embedded simulator auto-enables in development without Redis) or configure REDIS_URL."
             )
+
+    if settings.is_postgres:
+        ready = await _wait_for_migrations(stop_event)
+        if not ready:
+            return
+    else:
+        ensure_tables()
+
+    session_factory = get_session_factory()
+    db = session_factory()
+    try:
+        ensure_demo_match(db)
+    finally:
+        db.close()
+
+    lock = SimulatorLeaderLock(match_id, worker_id)
 
     logger.info(
         "Simulator worker '%s' started for match '%s' (interval=%.1fs, embedded=%s)",
