@@ -2,120 +2,232 @@
 
 import React from "react";
 import Link from "next/link";
-import { ArrowRight, Radio, Activity } from "lucide-react";
+import { ArrowUpRight, Radio } from "lucide-react";
+import { TeamCrest } from "./TeamCrest";
 import type { MatchListItem } from "@/types";
 
-export function LiveMatchCard({ match }: { match: MatchListItem }) {
+interface LiveMatchCardProps {
+  match: MatchListItem;
+  tone?: "forest" | "mint";
+}
+
+export function LiveMatchCard({
+  match,
+  tone = "forest",
+}: LiveMatchCardProps) {
   const isLive = match.status === "live";
+  const isMint = tone === "mint";
 
   return (
-    <div className="relative overflow-hidden rounded-2xl border border-slate-700/80 bg-gradient-to-br from-navy-800 via-navy-850 to-navy-900 p-6 shadow-2xl shadow-black/40">
-      <div className="absolute -right-16 -top-16 w-48 h-48 rounded-full bg-pitch-500/10 blur-3xl pointer-events-none" />
-
-      <div className="flex flex-wrap items-center justify-between gap-3 mb-5">
-        <div className="flex items-center gap-2">
+    <article
+      className={`rounded-2xl p-6 sm:p-7 transition-all duration-200 hover:-translate-y-0.5 shadow-card hover:shadow-lift border ${
+        isMint
+          ? "bg-mint-pale border-sage/70 text-ink-dark pitch-lines-light"
+          : "bg-forest border-jade/60 text-ink-primary pitch-lines"
+      }`}
+    >
+      {/* Meta row */}
+      <div className="flex flex-wrap items-center justify-between gap-3 mb-6">
+        <div className="flex flex-wrap items-center gap-2.5">
           <span
-            className={`inline-flex items-center gap-1.5 px-2.5 py-1 rounded-full text-xs font-bold uppercase tracking-wider border ${
+            className={`inline-flex items-center gap-1.5 px-2.5 py-1 rounded-full text-[11px] font-bold uppercase tracking-[0.12em] ${
               isLive
-                ? "bg-red-500/15 border-red-500/40 text-red-400"
-                : "bg-slate-700/40 border-slate-600/50 text-slate-300"
+                ? isMint
+                  ? "bg-pine text-lime-fresh"
+                  : "bg-lime-fresh text-ink-dark"
+                : isMint
+                ? "bg-moss text-ink-dark"
+                : "bg-pine text-ink-secondary"
             }`}
           >
             <span
-              className={`w-2 h-2 rounded-full ${
-                isLive ? "bg-red-500 animate-pulse-dot" : "bg-slate-400"
+              className={`w-1.5 h-1.5 rounded-full ${
+                isLive
+                  ? isMint
+                    ? "bg-lime-fresh animate-pulse-live"
+                    : "bg-pine animate-pulse-live"
+                  : "bg-current opacity-60"
               }`}
             />
             {match.status}
           </span>
-          <span className="text-xs font-medium text-slate-400">
-            T20 • Innings {match.current_innings} • Match ID:{" "}
-            <span className="font-mono text-slate-300">{match.id}</span>
+          <span
+            className={`text-xs font-medium ${
+              isMint ? "text-ink-dark-muted" : "text-ink-secondary"
+            }`}
+          >
+            T20 • Innings {match.current_innings} of 2 • Match {match.id}
           </span>
         </div>
-        <span className="inline-flex items-center gap-1 text-xs font-medium text-pitch-400">
-          <Activity className="w-3.5 h-3.5" />
+
+        <span
+          className={`font-mono text-xs font-semibold tabular-nums ${
+            isMint ? "text-ink-dark-muted" : "text-sage"
+          }`}
+        >
           Cycle #{match.cycle_number}
         </span>
       </div>
 
-      <div className="grid sm:grid-cols-[1fr_auto_1fr] items-center gap-4 mb-6">
-        <div>
-          <p className="text-xs uppercase tracking-wider text-slate-400 mb-1">
-            {match.batting_team === match.team_a ? "Batting Now" : "Team A"}
-          </p>
-          <h3 className="text-xl sm:text-2xl font-bold text-white">
-            {match.team_a}
-          </h3>
-          {match.batting_team === match.team_a && (
-            <div className="mt-1 flex items-baseline gap-2.5 tabular-nums">
-              <span className="text-3xl sm:text-4xl font-extrabold text-pitch-400">
-                {match.current_score}/{match.current_wickets}
-              </span>
-              <span className="text-sm text-slate-300">
-                ({match.current_overs} ov)
-              </span>
-            </div>
-          )}
+      {/* Teams & Oversized Score */}
+      <div className="grid md:grid-cols-[1fr_auto_1fr] items-center gap-6 mb-6">
+        <div className="flex items-start gap-3.5">
+          <TeamCrest
+            name={match.team_a}
+            size="lg"
+            variant={isMint ? "light" : "dark"}
+          />
+          <div className="min-w-0">
+            <p
+              className={`text-[11px] font-semibold uppercase tracking-[0.12em] mb-0.5 ${
+                match.batting_team === match.team_a
+                  ? isMint
+                    ? "text-forest"
+                    : "text-lime-fresh"
+                  : isMint
+                  ? "text-ink-dark-muted"
+                  : "text-ink-secondary"
+              }`}
+            >
+              {match.batting_team === match.team_a ? "Batting Now" : "Fielding"}
+            </p>
+            <h3 className="font-display text-xl sm:text-2xl font-bold tracking-tight leading-tight">
+              {match.team_a}
+            </h3>
+            {match.batting_team === match.team_a && (
+              <div className="mt-1.5 flex items-baseline gap-2.5 tabular-nums">
+                <span className="font-display text-4xl sm:text-5xl font-bold tracking-tight leading-none">
+                  {match.current_score}/{match.current_wickets}
+                </span>
+                <span
+                  className={`font-mono text-sm font-medium ${
+                    isMint ? "text-ink-dark-muted" : "text-ink-secondary"
+                  }`}
+                >
+                  {match.current_overs} ov
+                </span>
+              </div>
+            )}
+          </div>
         </div>
 
-        <div className="hidden sm:flex flex-col items-center justify-center px-3">
-          <span className="text-xs font-bold text-slate-500 uppercase tracking-widest">
-            VS
+        <div className="hidden md:flex flex-col items-center">
+          <span
+            className={`w-px h-6 ${isMint ? "bg-pine/20" : "bg-sage/30"}`}
+          />
+          <span
+            className={`my-1 font-display text-xs font-bold uppercase tracking-[0.18em] ${
+              isMint ? "text-ink-dark-muted" : "text-ink-secondary"
+            }`}
+          >
+            vs
           </span>
+          <span
+            className={`w-px h-6 ${isMint ? "bg-pine/20" : "bg-sage/30"}`}
+          />
         </div>
 
-        <div className="sm:text-right">
-          <p className="text-xs uppercase tracking-wider text-slate-400 mb-1">
-            {match.batting_team === match.team_b ? "Batting Now" : "Team B"}
-          </p>
-          <h3 className="text-xl sm:text-2xl font-bold text-white">
-            {match.team_b}
-          </h3>
-          {match.batting_team === match.team_b && (
-            <div className="mt-1 flex sm:justify-end items-baseline gap-2.5 tabular-nums">
-              <span className="text-3xl sm:text-4xl font-extrabold text-pitch-400">
-                {match.current_score}/{match.current_wickets}
-              </span>
-              <span className="text-sm text-slate-300">
-                ({match.current_overs} ov)
-              </span>
-            </div>
-          )}
+        <div className="flex items-start md:flex-row-reverse gap-3.5 md:text-right">
+          <TeamCrest
+            name={match.team_b}
+            size="lg"
+            variant={isMint ? "light" : "dark"}
+          />
+          <div className="min-w-0">
+            <p
+              className={`text-[11px] font-semibold uppercase tracking-[0.12em] mb-0.5 ${
+                match.batting_team === match.team_b
+                  ? isMint
+                    ? "text-forest"
+                    : "text-lime-fresh"
+                  : isMint
+                  ? "text-ink-dark-muted"
+                  : "text-ink-secondary"
+              }`}
+            >
+              {match.batting_team === match.team_b ? "Batting Now" : "Fielding"}
+            </p>
+            <h3 className="font-display text-xl sm:text-2xl font-bold tracking-tight leading-tight">
+              {match.team_b}
+            </h3>
+            {match.batting_team === match.team_b && (
+              <div className="mt-1.5 flex md:justify-end items-baseline gap-2.5 tabular-nums">
+                <span className="font-display text-4xl sm:text-5xl font-bold tracking-tight leading-none">
+                  {match.current_score}/{match.current_wickets}
+                </span>
+                <span
+                  className={`font-mono text-sm font-medium ${
+                    isMint ? "text-ink-dark-muted" : "text-ink-secondary"
+                  }`}
+                >
+                  {match.current_overs} ov
+                </span>
+              </div>
+            )}
+          </div>
         </div>
       </div>
 
-      <div className="flex flex-wrap items-center justify-between gap-4 pt-4 border-t border-slate-700/60">
-        <div className="flex flex-wrap items-center gap-5 text-sm tabular-nums">
+      {/* Footer stats & CTA */}
+      <div
+        className={`pt-4 border-t flex flex-wrap items-center justify-between gap-4 ${
+          isMint ? "border-pine/15" : "border-sage/20"
+        }`}
+      >
+        <div className="flex flex-wrap items-center gap-6 text-sm tabular-nums">
           <div>
-            <span className="text-slate-400 mr-1.5">CRR:</span>
-            <span className="font-semibold text-white">
+            <span
+              className={`text-[11px] uppercase tracking-wider block ${
+                isMint ? "text-ink-dark-muted" : "text-ink-secondary"
+              }`}
+            >
+              Run Rate
+            </span>
+            <span className="font-mono font-bold text-base">
               {match.run_rate.toFixed(2)}
             </span>
           </div>
           {match.target !== null && (
             <div>
-              <span className="text-slate-400 mr-1.5">Target:</span>
-              <span className="font-semibold text-amber-300">
+              <span
+                className={`text-[11px] uppercase tracking-wider block ${
+                  isMint ? "text-ink-dark-muted" : "text-ink-secondary"
+                }`}
+              >
+                Target
+              </span>
+              <span className="font-mono font-bold text-base">
                 {match.target}
               </span>
             </div>
           )}
           <div>
-            <span className="text-slate-400 mr-1.5">Latest Seq:</span>
-            <span className="font-mono text-slate-200">#{match.latest_seq}</span>
+            <span
+              className={`text-[11px] uppercase tracking-wider block ${
+                isMint ? "text-ink-dark-muted" : "text-ink-secondary"
+              }`}
+            >
+              Ball Seq
+            </span>
+            <span className="font-mono font-bold text-base">
+              #{match.latest_seq}
+            </span>
           </div>
         </div>
 
         <Link
           href={`/matches/${encodeURIComponent(match.id)}`}
-          className="inline-flex items-center gap-2 px-5 py-2.5 rounded-xl bg-pitch-500 hover:bg-pitch-400 text-navy-950 font-bold text-sm transition-all shadow-lg shadow-pitch-500/25"
+          className={`inline-flex items-center gap-2 px-5 py-2.5 rounded-xl font-semibold text-sm transition-colors ${
+            isMint
+              ? "bg-pine hover:bg-forest text-ink-primary"
+              : "bg-lime-fresh hover:bg-lime-deep text-ink-dark"
+          }`}
         >
           <Radio className="w-4 h-4" />
-          Watch Live
-          <ArrowRight className="w-4 h-4" />
+          View Match
+          <ArrowUpRight className="w-4 h-4" />
         </Link>
       </div>
-    </div>
+    </article>
   );
 }

@@ -1,14 +1,14 @@
 "use client";
 
-import React, { useCallback, useEffect, useState } from "react";
-import { useParams } from "next/navigation";
+import React, { Suspense, useCallback, useEffect, useState } from "react";
+import { useParams, useSearchParams } from "next/navigation";
 import {
-  MessageSquare,
   ListOrdered,
+  MessageSquare,
+  Radio,
   Sparkles,
   Target,
   Trophy,
-  Radio,
 } from "lucide-react";
 import { ScoreHeader } from "@/components/ScoreHeader";
 import { BallFeed } from "@/components/BallFeed";
@@ -44,7 +44,20 @@ type TabId =
   | "chat"
   | "ask";
 
-const TABS: { id: TabId; label: string; icon: React.ComponentType<{ className?: string }> }[] = [
+const VALID_TABS: TabId[] = [
+  "commentary",
+  "scorecard",
+  "predictions",
+  "leaderboard",
+  "chat",
+  "ask",
+];
+
+const TABS: {
+  id: TabId;
+  label: string;
+  icon: React.ComponentType<{ className?: string }>;
+}[] = [
   { id: "commentary", label: "Commentary", icon: Radio },
   { id: "scorecard", label: "Scorecard", icon: ListOrdered },
   { id: "predictions", label: "Predictions", icon: Target },
@@ -53,12 +66,16 @@ const TABS: { id: TabId; label: string; icon: React.ComponentType<{ className?: 
   { id: "ask", label: "Ask the Match", icon: Sparkles },
 ];
 
-export default function MatchCentrePage() {
+function MatchCentreContent() {
   const params = useParams<{ id: string }>();
+  const searchParams = useSearchParams();
   const matchId = typeof params?.id === "string" ? params.id : "demo";
   const { user } = useAuth();
 
-  const [activeTab, setActiveTab] = useState<TabId>("commentary");
+  const tabParam = searchParams.get("tab") as TabId | null;
+  const [activeTab, setActiveTab] = useState<TabId>(
+    tabParam && VALID_TABS.includes(tabParam) ? tabParam : "commentary"
+  );
   const [match, setMatch] = useState<MatchDetail | null>(null);
   const [balls, setBalls] = useState<BallEvent[]>([]);
   const [chatMessages, setChatMessages] = useState<ChatMessage[]>([]);
@@ -68,6 +85,12 @@ export default function MatchCentrePage() {
   const [loading, setLoading] = useState(true);
   const [error, setError] = useState<string | null>(null);
   const [initialSeq, setInitialSeq] = useState(0);
+
+  useEffect(() => {
+    if (tabParam && VALID_TABS.includes(tabParam)) {
+      setActiveTab(tabParam);
+    }
+  }, [tabParam]);
 
   const refreshMatchDetail = useCallback(async () => {
     try {
@@ -145,7 +168,6 @@ export default function MatchCentrePage() {
         if (prev.some((b) => b.seq === ball.seq)) return prev;
         return [...prev, ball].sort((a, b) => a.seq - b.seq).slice(-80);
       });
-      // Immediately refresh verified scoreboard & prediction window from backend
       void refreshMatchDetail();
       void refreshPredictions();
     },
@@ -165,17 +187,23 @@ export default function MatchCentrePage() {
     });
   }, []);
 
-  const handleLeaderboard = useCallback((entries: LeaderboardEntry[]) => {
-    setLeaderboard(entries);
-    void refreshPredictions();
-  }, [refreshPredictions]);
+  const handleLeaderboard = useCallback(
+    (entries: LeaderboardEntry[]) => {
+      setLeaderboard(entries);
+      void refreshPredictions();
+    },
+    [refreshPredictions]
+  );
 
   const handleInningsSummary = useCallback((summary: InningsSummary) => {
     setMatch((prev) => {
       if (!prev) return prev;
       const filtered = prev.innings_summaries.filter(
         (s) =>
-          !(s.innings === summary.innings && s.cycle_number === summary.cycle_number)
+          !(
+            s.innings === summary.innings &&
+            s.cycle_number === summary.cycle_number
+          )
       );
       return {
         ...prev,
@@ -186,7 +214,11 @@ export default function MatchCentrePage() {
     });
   }, []);
 
-  const { status: wsStatus, lastSeq, reconnectAttempt } = useMatchSocket({
+  const {
+    status: wsStatus,
+    lastSeq,
+    reconnectAttempt,
+  } = useMatchSocket({
     matchId,
     initialSeq,
     enabled: !loading && !error,
@@ -200,8 +232,8 @@ export default function MatchCentrePage() {
   if (loading) {
     return (
       <div className="mx-auto max-w-7xl px-4 sm:px-6 lg:px-8 py-8 space-y-6">
-        <div className="h-52 rounded-2xl bg-navy-850/70 animate-pulse border border-slate-800" />
-        <div className="h-96 rounded-2xl bg-navy-850/70 animate-pulse border border-slate-800" />
+        <div className="h-64 rounded-3xl bg-forest/70 animate-pulse border border-jade/40" />
+        <div className="h-96 rounded-2xl bg-forest/50 animate-pulse border border-jade/30" />
       </div>
     );
   }
@@ -209,7 +241,7 @@ export default function MatchCentrePage() {
   if (error || !match) {
     return (
       <div className="mx-auto max-w-3xl px-4 py-16">
-        <div className="rounded-2xl border border-red-500/30 bg-red-500/10 p-8 text-center text-red-300">
+        <div className="rounded-2xl border border-cricket-ball/40 bg-cricket-ball-soft p-8 text-center text-cricket-ball font-medium">
           {error || "Match not found."}
         </div>
       </div>
@@ -220,13 +252,14 @@ export default function MatchCentrePage() {
   const currentOverSummaries = match.current_scoreboard?.over_summaries || [];
 
   return (
-    <div className="mx-auto max-w-7xl px-4 sm:px-6 lg:px-8 py-6 space-y-6">
+    <div className="mx-auto max-w-7xl px-4 sm:px-6 lg:px-8 py-6 sm:py-8 space-y-6">
       <ScoreHeader
         match={match}
         wsStatus={wsStatus}
         lastSeq={lastSeq}
         reconnectAttempt={reconnectAttempt}
         latestBall={latestBall}
+        recentBalls={balls}
       />
 
       {match.innings_summaries.length > 0 && (
@@ -240,8 +273,8 @@ export default function MatchCentrePage() {
         </div>
       )}
 
-      {/* Navigation Tabs */}
-      <div className="flex overflow-x-auto gap-1.5 pb-1 border-b border-slate-800/80">
+      {/* Editorial Tab Bar */}
+      <div className="flex overflow-x-auto gap-1.5 p-1.5 rounded-2xl bg-pine-deep border border-sage/20">
         {TABS.map(({ id, label, icon: Icon }) => {
           const active = activeTab === id;
           return (
@@ -249,10 +282,10 @@ export default function MatchCentrePage() {
               key={id}
               type="button"
               onClick={() => setActiveTab(id)}
-              className={`shrink-0 inline-flex items-center gap-2 px-4 py-2.5 rounded-t-xl text-sm font-semibold transition-colors border-b-2 ${
+              className={`shrink-0 inline-flex items-center gap-2 px-4 py-2.5 rounded-xl font-display text-sm font-semibold transition-colors ${
                 active
-                  ? "border-pitch-400 text-pitch-400 bg-pitch-500/10"
-                  : "border-transparent text-slate-400 hover:text-white hover:bg-white/[0.03]"
+                  ? "bg-lime-fresh text-ink-dark"
+                  : "text-ink-secondary hover:text-ink-primary hover:bg-forest/70"
               }`}
             >
               <Icon className="w-4 h-4" />
@@ -262,13 +295,13 @@ export default function MatchCentrePage() {
         })}
       </div>
 
-      {/* Main Content + Desktop Companion Rail */}
-      <div className="grid lg:grid-cols-[1fr_360px] gap-6 items-start">
+      {/* Main Content + Sticky Broadcast Companion Rail */}
+      <div className="grid lg:grid-cols-[1fr_370px] gap-6 items-start">
         <div className="space-y-5 min-w-0">
           {activeTab === "commentary" && (
             <>
-              <BallFeed balls={balls} />
               <RunRateChart overSummaries={currentOverSummaries} />
+              <BallFeed balls={balls} />
             </>
           )}
 
@@ -295,7 +328,6 @@ export default function MatchCentrePage() {
           {activeTab === "ask" && <AskMatchPanel matchId={matchId} />}
         </div>
 
-        {/* Sticky side rail on desktop for simultaneous chat/AI */}
         <aside className="hidden lg:block space-y-5 sticky top-20">
           {activeTab !== "chat" ? (
             <FanChat matchId={matchId} messages={chatMessages} />
@@ -303,10 +335,24 @@ export default function MatchCentrePage() {
             <AskMatchPanel matchId={matchId} />
           )}
           {activeTab !== "leaderboard" && leaderboard.length > 0 && (
-            <LeaderboardTable entries={leaderboard.slice(0, 5)} />
+            <LeaderboardTable entries={leaderboard.slice(0, 5)} compact />
           )}
         </aside>
       </div>
     </div>
+  );
+}
+
+export default function MatchCentrePage() {
+  return (
+    <Suspense
+      fallback={
+        <div className="mx-auto max-w-7xl px-4 sm:px-6 lg:px-8 py-8 space-y-6">
+          <div className="h-64 rounded-3xl bg-forest/70 animate-pulse border border-jade/40" />
+        </div>
+      }
+    >
+      <MatchCentreContent />
+    </Suspense>
   );
 }

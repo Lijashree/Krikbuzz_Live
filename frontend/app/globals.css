@@ -4,15 +4,52 @@
 
 :root {
   color-scheme: dark;
+  --kb-pine-deep: #10281f;
+  --kb-pine: #18392d;
+  --kb-forest: #24533e;
+  --kb-jade: #477f62;
+  --kb-sage: #8fb99a;
+  --kb-moss: #b8d5b5;
+  --kb-lime: #c5e68a;
+  --kb-mint: #e2efe3;
+}
+
+html {
+  scroll-behavior: smooth;
 }
 
 body {
-  background-color: #050911;
-  color: #f1f5f9;
+  background-color: #18392d;
+  background-image:
+    radial-gradient(circle at 12% 0%, rgba(71, 127, 98, 0.22), transparent 42%),
+    radial-gradient(circle at 88% 12%, rgba(197, 230, 138, 0.08), transparent 36%);
+  background-attachment: fixed;
+  color: #f1f5ef;
   font-feature-settings: "cv02", "cv03", "cv04", "cv11";
 }
 
-/* Crisp custom scrollbars for live feeds */
+/* Subtle cricket pitch seam line texture for hero & broadcast surfaces */
+.pitch-lines {
+  background-image: repeating-linear-gradient(
+    -45deg,
+    rgba(226, 239, 227, 0.03) 0px,
+    rgba(226, 239, 227, 0.03) 1px,
+    transparent 1px,
+    transparent 18px
+  );
+}
+
+.pitch-lines-light {
+  background-image: repeating-linear-gradient(
+    90deg,
+    rgba(24, 57, 45, 0.04) 0px,
+    rgba(24, 57, 45, 0.04) 1px,
+    transparent 1px,
+    transparent 28px
+  );
+}
+
+/* Editorial scrollbar styling */
 ::-webkit-scrollbar {
   width: 6px;
   height: 6px;
@@ -23,10 +60,28 @@ body {
 }
 
 ::-webkit-scrollbar-thumb {
-  background: rgba(100, 116, 139, 0.35);
+  background: rgba(143, 185, 154, 0.35);
   border-radius: 9999px;
 }
 
 ::-webkit-scrollbar-thumb:hover {
-  background: rgba(16, 185, 129, 0.55);
+  background: rgba(197, 230, 138, 0.65);
+}
+
+/* Accessible focus outlines */
+:focus-visible {
+  outline: 2px solid #c5e68a;
+  outline-offset: 2px;
+}
+
+/* Respect reduced motion preferences */
+@media (prefers-reduced-motion: reduce) {
+  *,
+  *::before,
+  *::after {
+    animation-duration: 0.01ms !important;
+    animation-iteration-count: 1 !important;
+    transition-duration: 0.01ms !important;
+    scroll-behavior: auto !important;
+  }
 }
