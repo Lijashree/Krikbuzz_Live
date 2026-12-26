@@ -132,6 +132,56 @@ When `ENVIRONMENT=development` and `REDIS_URL` is **not** configured, the simula
 
 ---
 
+## Test Logins & Roles
+
+- **Fan Account (Self-Service Signup)**:
+  - Open `/signup` (or call `POST /api/auth/signup`) with any name, email, and 8+ character password.
+  - Public signup **always** assigns `role: "fan"`.
+  - Example local test payload:
+    ```json
+    {
+      "name": "Test Fan",
+      "email": "fan@example.com",
+      "password": "password123"
+    }
+    ```
+- **Admin Account (Environment-Bootstrapped)**:
+  - Admin credentials are never hardcoded in the repository. Set `ADMIN_EMAIL` and `ADMIN_PASSWORD` in `backend/.env` (locally) or in your Render Web Service environment variables.
+  - On startup, `bootstrap_admin_from_env()` creates or promotes that account to `role: "admin"` so you can log in at `/login` and access `/admin` and `POST /api/matches/demo/simulate`.
+
+---
+
+## Feature Status
+
+| Feature | Status | Notes |
+|---------|--------|-------|
+| Live Cricket Scoreboard | Implemented | Authoritative PostgreSQL calculations (`1.4` overs = `10/6`), instant WS updates |
+| Ball-by-Ball Commentary | Implemented | Continuous feed + async Gemini single-line commentary with factual fallback |
+| WebSocket Real-Time & Replay | Implemented | `/ws?matchId=demo&since=seq`, gap-free buffer handoff, exponential backoff |
+| Continuous Match Simulator | Implemented | `demo` match (`Chennai Strikers` vs `Mumbai Warriors`), 3s cadence, leader lock |
+| User Auth & RBAC | Implemented | `bcrypt` hashing, `PyJWT` Bearer tokens, `fan` vs `admin` enforcement |
+| Over Predictions & Leaderboard | Implemented | `0-5`, `6-10`, `11+` buckets, ball-1 lock, atomic `10`/`3`/`0` scoring |
+| Live Fan Chat | Implemented | Authenticated room, Redis `5 msgs / 10s` rate limit (`429`), AI moderation (`422`) |
+| Ask the Match (AI) | Implemented | Deterministic SQL stats + Gemini phrasing + numeric verification & refusal |
+| Innings Summary (AI) | Implemented | 3 verified highlights persisted per innings/cycle |
+| Admin Control Console | Implemented | `/admin` UI + `POST /api/matches/{id}/simulate` (`start`, `pause`, `step`, `reset`) |
+| Stadium Video & Imagery UI | Implemented | Looping MP4/WebM hero video with WebP fallback + compressed WebP ground photos |
+
+---
+
+## AI Usage Log
+
+### AI Inside the Application (Google Gemini via `google-genai` SDK)
+- **Async Ball Commentary** (`backend/app/ai/commentary_service.py`): Runs off the critical path after each ball is persisted and broadcast. Receives only verified ball JSON; falls back to deterministic commentary if Gemini times out or fails.
+- **Ask the Match** (`backend/app/ai/ask_match_service.py`): Uses deterministic SQL/ORM queries (`match_stats_service.py`) to compute verified stats first, passes only verified JSON to Gemini for natural-language formatting, and checks every number in the output against the verified payload. Out-of-scope questions return `"I don't have enough verified match data to answer that question."`.
+- **Chat Moderation** (`backend/app/ai/moderation_service.py`): Combines fast regex guardrails with Gemini safety classification to block abusive or threatening messages (`HTTP 422`) before persistence or broadcast.
+- **Innings Summaries** (`backend/app/ai/summary_service.py`): Summarizes verified innings totals into 3 highlights.
+
+### AI Assistance During Development
+- Used AI coding assistance for scaffolding the FastAPI/Next.js monorepo, Alembic migrations, `pytest` test suite, WebSocket load-test script, green editorial UI redesign, and documentation review. All API contracts, database constraints, test suites, and production builds were verified locally and via automated checks.
+
+---
+
 ## API Contracts
 
 | Method | Endpoint | Auth | Description |
