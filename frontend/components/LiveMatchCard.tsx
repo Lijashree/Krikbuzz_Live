@@ -1,6 +1,7 @@
 "use client";
 
 import React from "react";
+import Image from "next/image";
 import Link from "next/link";
 import { ArrowUpRight, Radio } from "lucide-react";
 import { TeamCrest } from "./TeamCrest";
@@ -20,14 +21,35 @@ export function LiveMatchCard({
 
   return (
     <article
-      className={`rounded-2xl p-6 sm:p-7 transition-all duration-200 hover:-translate-y-0.5 shadow-card hover:shadow-lift border ${
+      className={`relative overflow-hidden rounded-2xl p-6 sm:p-7 transition-all duration-200 hover:-translate-y-0.5 shadow-card hover:shadow-lift border ${
         isMint
           ? "bg-mint-pale border-sage/70 text-ink-dark pitch-lines-light"
           : "bg-forest border-jade/60 text-ink-primary pitch-lines"
       }`}
     >
+      {/* Subtle decorative stadium pitch photography */}
+      <div aria-hidden="true" className="absolute inset-0 pointer-events-none">
+        <Image
+          src={isMint ? "/images/batting-action.webp" : "/images/live-pitch.webp"}
+          alt=""
+          fill
+          loading="lazy"
+          sizes="(max-width: 1280px) 100vw, 1200px"
+          className={`object-cover object-center ${
+            isMint ? "opacity-15" : "opacity-25"
+          }`}
+        />
+        <div
+          className={`absolute inset-0 ${
+            isMint
+              ? "bg-gradient-to-r from-mint-pale via-mint-pale/92 to-mint-pale/80"
+              : "bg-gradient-to-r from-forest via-forest/90 to-pine-deep/80"
+          }`}
+        />
+      </div>
+
       {/* Meta row */}
-      <div className="flex flex-wrap items-center justify-between gap-3 mb-6">
+      <div className="relative flex flex-wrap items-center justify-between gap-3 mb-6">
         <div className="flex flex-wrap items-center gap-2.5">
           <span
             className={`inline-flex items-center gap-1.5 px-2.5 py-1 rounded-full text-[11px] font-bold uppercase tracking-[0.12em] ${
@@ -70,7 +92,7 @@ export function LiveMatchCard({
       </div>
 
       {/* Teams & Oversized Score */}
-      <div className="grid md:grid-cols-[1fr_auto_1fr] items-center gap-6 mb-6">
+      <div className="relative grid md:grid-cols-[1fr_auto_1fr] items-center gap-6 mb-6">
         <div className="flex items-start gap-3.5">
           <TeamCrest
             name={match.team_a}
@@ -170,7 +192,7 @@ export function LiveMatchCard({
 
       {/* Footer stats & CTA */}
       <div
-        className={`pt-4 border-t flex flex-wrap items-center justify-between gap-4 ${
+        className={`relative pt-4 border-t flex flex-wrap items-center justify-between gap-4 ${
           isMint ? "border-pine/15" : "border-sage/20"
         }`}
       >

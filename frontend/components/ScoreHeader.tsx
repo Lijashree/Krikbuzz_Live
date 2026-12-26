@@ -1,6 +1,7 @@
 "use client";
 
 import React from "react";
+import Image from "next/image";
 import { Flame, Target, TrendingUp } from "lucide-react";
 import { ConnectionBadge } from "./ConnectionBadge";
 import { TeamCrest } from "./TeamCrest";
@@ -144,7 +145,19 @@ export function ScoreHeader({
       </div>
 
       {/* Main scoreboard body */}
-      <div className="p-5 sm:p-7 grid lg:grid-cols-[1fr_340px] gap-6 items-center">
+      <div className="relative overflow-hidden">
+        <div aria-hidden="true" className="absolute inset-0 pointer-events-none">
+          <Image
+            src="/images/live-pitch.webp"
+            alt=""
+            fill
+            priority
+            sizes="(max-width: 1280px) 100vw, 1280px"
+            className="object-cover object-center opacity-25"
+          />
+          <div className="absolute inset-0 bg-gradient-to-r from-pine-deep/95 via-forest/88 to-pine-deep/85" />
+        </div>
+        <div className="relative p-5 sm:p-7 grid lg:grid-cols-[1fr_340px] gap-6 items-center">
         <div className="space-y-4">
           {/* Teams row */}
           <div className="flex flex-wrap items-center gap-3">
@@ -280,6 +293,7 @@ export function ScoreHeader({
               Waiting for the next live delivery from the simulator...
             </p>
           )}
+        </div>
         </div>
       </div>
 
