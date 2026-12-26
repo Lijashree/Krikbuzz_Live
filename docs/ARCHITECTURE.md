@@ -4,33 +4,33 @@
 
 ```mermaid
 flowchart LR
-  subgraph Client["Clients (Browser / Mobile)"]
-    UI["Next.js App Router\n(Vercel HTTPS/WSS)"]
+  subgraph Client["Clients - Browser and Mobile"]
+    UI["Next.js App Router on Vercel"]
   end
 
-  subgraph Backend["FastAPI Cluster (Render)"]
-    API1["API Instance 1\n(WebSockets + REST)"]
-    API2["API Instance N\n(WebSockets + REST)"]
-    SIM["Simulator Worker\n(Leader-Locked)"]
+  subgraph Backend["FastAPI Cluster on Render"]
+    API1["API Instance 1 - REST and WS"]
+    API2["API Instance N - REST and WS"]
+    SIM["Simulator Worker - Leader Locked"]
   end
 
   subgraph Data["Stateful Infrastructure"]
-    PG[("PostgreSQL\nAuthoritative Source")]
-    RD[("Redis\nPub/Sub + Rate Limits")]
+    PG[("PostgreSQL Authoritative DB")]
+    RD[("Redis PubSub and Rate Limits")]
   end
 
-  AI["Google Gemini API\n(Backend Only)"]
+  AI["Google Gemini API - Backend Only"]
 
-  UI -- "HTTPS REST" --> API1
-  UI -- "WSS /ws?matchId=demo&since=seq" --> API1
-  UI -. "WSS" .-> API2
-  SIM -- "Persist ball + seq" --> PG
-  SIM -- "Publish event" --> RD
-  SIM -- "Async commentary / summary" --> AI
-  API1 -- "Read/Write" --> PG
-  API1 <-- "Subscribe krikbuzz:match:*" --> RD
-  API2 <-- "Subscribe krikbuzz:match:*" --> RD
-  API1 -- "Chat moderation / Ask formatting" --> AI
+  UI -->|HTTPS REST| API1
+  UI -->|WSS Live and Replay| API1
+  UI -.->|WSS| API2
+  SIM -->|Persist ball and seq| PG
+  SIM -->|Publish ball event| RD
+  SIM -->|Async commentary| AI
+  API1 -->|Read and Write| PG
+  API1 <-->|Subscribe match channel| RD
+  API2 <-->|Subscribe match channel| RD
+  API1 -->|Moderation and Ask| AI
 ```
 
 ---
@@ -50,9 +50,9 @@ erDiagram
   users {
     int id PK
     string name
-    string email UK
+    string email
     string hashed_password
-    string role "fan | admin"
+    string role
     datetime created_at
   }
 
@@ -61,15 +61,15 @@ erDiagram
     string name
     string team_a
     string team_b
-    string status "scheduled | live | paused | completed"
-    int current_innings "1 | 2"
+    string status
+    int current_innings
     int total_overs
     datetime created_at
   }
 
   simulator_states {
     int id PK
-    string match_id FK,UK
+    string match_id FK
     boolean running
     int cycle_number
     int cycle_start_seq
@@ -82,7 +82,7 @@ erDiagram
   balls {
     int id PK
     string match_id FK
-    int seq "UNIQUE(match_id, seq)"
+    int seq
     int innings
     int over_number
     int ball_number
@@ -93,7 +93,7 @@ erDiagram
     int batter_runs
     int extra_runs
     int total_runs
-    string extra_type "wide | no_ball | bye | leg_bye | null"
+    string extra_type
     boolean wicket
     string wicket_type
     string dismissed_player
@@ -108,9 +108,9 @@ erDiagram
     string match_id FK
     int innings
     int over_number
-    string bucket "0-5 | 6-10 | 11+"
+    string bucket
     int points
-    string status "pending | scored"
+    string status
     datetime created_at
   }
 
@@ -119,7 +119,7 @@ erDiagram
     int user_id FK
     string match_id FK
     string text
-    string moderation_status "approved | rejected | pending"
+    string moderation_status
     datetime created_at
   }
 
@@ -139,9 +139,10 @@ erDiagram
 ```
 
 ### Key Integrity Constraints
-- **`balls`**: `UNIQUE(match_id, seq)` prevents duplicate sequence numbers even under concurrent retries; `CHECK` constraints enforce `seq > 0`, `innings IN (1, 2)`, non-negative runs, and valid `extra_type` / `wicket_type` enums.
+- **`balls`**: `UNIQUE(match_id, seq)` prevents duplicate sequence numbers even under concurrent retries; `CHECK` constraints enforce `seq > 0`, `innings IN (1, 2)`, non-negative runs, and valid `extra_type` (`wide`, `no_ball`, `bye`, `leg_bye`) and `wicket_type` (`bowled`, `caught`, `lbw`, `run_out`, `stumped`, `hit_wicket`) enums.
 - **`predictions`**: `UNIQUE(user_id, match_id, innings, over_number)` prevents duplicate predictions per user per over at the database level; `CHECK(bucket IN ('0-5', '6-10', '11+'))`.
 - **`users`**: `UNIQUE(email)` and `CHECK(role IN ('fan', 'admin'))`.
+- **`simulator_states`**: `UNIQUE(match_id)` enforces one persistent state/lease row per match.
 - **`innings_summaries`**: `UNIQUE(match_id, innings, cycle_number)` ensures idempotent summary storage across continuous demo cycles.
 
 ---
